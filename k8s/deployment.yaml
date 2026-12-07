@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cretec-sim-config
+data:
+  DB_HOST: mysql.default.svc.cluster.local
+  DB_PORT: "3306"
+  DB_NAME: cretec_sim
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cretec-sim
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: cretec-sim
+  template:
+    metadata:
+      labels:
+        app: cretec-sim
+    spec:
+      automountServiceAccountToken: false
+      initContainers:
+        - name: initialize
+          image: cretec-purchase-sim:1.0
+          imagePullPolicy: IfNotPresent
+          command: ["python", "initialize.py"]
+          envFrom:
+            - configMapRef:
+                name: cretec-sim-config
+            - secretRef:
+                name: cretec-sim-db
+      containers:
+        - name: simulator
+          image: cretec-purchase-sim:1.0
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: cretec-sim-config
+            - secretRef:
+                name: cretec-sim-db
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
